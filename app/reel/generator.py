@@ -6,10 +6,12 @@ import json
 import os
 from typing import Any, Callable
 
-from app.llm import DEFAULT_MODEL, complete_json_with_usage
+from app.claims import parse_claims
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
 from app.models import AIContext, Claim
 
 PROMPT_VERSION = "reel-captions-v1"
+MAX_OUTPUT_TOKENS = 400
 
 
 def generate_reel_captions(
@@ -26,7 +28,12 @@ def generate_reel_captions(
 
     model_id = model or DEFAULT_MODEL
     complete = complete_fn or complete_json_with_usage
-    raw = complete(messages=build_messages(context, highlights), model=model_id)
+    raw = complete(
+        messages=build_messages(context, highlights),
+        model=model_id,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
     content, usage = _split_completion(raw)
     parsed = _parse_payload(content)
     allowed = _highlight_rule_ids(highlights)
@@ -40,8 +47,9 @@ def generate_reel_captions(
         claim_raw = item.get("claim")
         if not isinstance(claim_raw, dict):
             continue
-        claim = Claim.model_validate(claim_raw)
-        captions.append({"ruleId": rule_id, "claim": claim_for_go(claim)})
+        claims, _dropped = parse_claims([claim_raw])
+        for claim in claims:
+            captions.append({"ruleId": rule_id, "claim": claim_for_go(claim)})
 
     throughline = parsed.get("throughline")
     if not isinstance(throughline, str):

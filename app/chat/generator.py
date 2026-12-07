@@ -7,10 +7,13 @@ import os
 from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
-from app.llm import DEFAULT_MODEL, complete_json_with_usage
+from app.claims import CLAIM_SHAPE, parse_claims
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
 from app.models import AIContext, ChatLLMOutput, ChatResponse, ChatTurn, TokenUsage
+from app.retry import complete_and_parse
 
-PROMPT_VERSION = "chat-v1"
+PROMPT_VERSION = "chat-v2"
+MAX_OUTPUT_TOKENS = 800
 
 
 def generate_chat(
@@ -37,8 +40,14 @@ def generate_chat(
     prompt_messages = build_messages(context, messages, catalog)
     model_id = model or DEFAULT_MODEL
     complete = complete_fn or complete_json_with_usage
-    raw, usage = complete(messages=prompt_messages, model=model_id)
-    parsed = parse_llm_payload(raw)
+    parsed, usage = complete_and_parse(
+        complete,
+        parse_llm_payload,
+        messages=prompt_messages,
+        model=model_id,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
     return ChatResponse(
         status="ok",
         reply=parsed.reply,
@@ -94,7 +103,11 @@ def parse_llm_payload(raw: Any) -> ChatLLMOutput:
         data = raw
     else:
         raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
-    return ChatLLMOutput.model_validate(data)
+    if not isinstance(data, dict):
+        raise ValueError("chat payload must be an object")
+    reply = data.get("reply")
+    claims, _dropped = parse_claims(data.get("claims"))
+    return ChatLLMOutput(reply=reply if isinstance(reply, str) else "", claims=claims)
 
 
 _SYSTEM_PROMPT = """You are runcloud9-ai, a teaching assistant during a live Cloud9 lab session.
@@ -104,4 +117,6 @@ Answer the student's question using only evidence in that context. Prefer citing
 When you assert causation, attach structured claims with fact_refs and grounding (authored or inferred).
 Keep replies concise and student-readable. If evidence is insufficient, say so in the reply and return no speculative claims.
 
-Respond with JSON: {"reply": "...", "claims": [...]} using the same claim shape as post-mortem output."""
+Respond with JSON: {"reply": "...", "claims": [...]}
+
+""" + CLAIM_SHAPE

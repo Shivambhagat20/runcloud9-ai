@@ -7,10 +7,13 @@ import os
 from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
-from app.llm import DEFAULT_MODEL, complete_json
-from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse
+from app.claims import CLAIM_SHAPE, parse_claims
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
+from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
+from app.retry import complete_and_parse
 
-PROMPT_VERSION = "postmortem-v2"
+PROMPT_VERSION = "postmortem-v3"
+MAX_OUTPUT_TOKENS = 2000
 
 
 def generate_postmortem(
@@ -36,9 +39,15 @@ def generate_postmortem(
     catalog_version = str(catalog.get("catalogVersion") or context.catalog_version)
     messages = build_messages(context, catalog)
     model_id = model or DEFAULT_MODEL
-    complete = complete_fn or complete_json
-    raw = complete(messages=messages, model=model_id)
-    parsed = parse_llm_payload(raw)
+    complete = complete_fn or complete_json_with_usage
+    parsed, usage = complete_and_parse(
+        complete,
+        parse_llm_payload,
+        messages=messages,
+        model=model_id,
+        max_tokens=MAX_OUTPUT_TOKENS,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
     return PostmortemResponse(
         status="ok",
         claims=parsed.claims,
@@ -48,6 +57,7 @@ def generate_postmortem(
         catalog_version=catalog_version,
         prompt_version=PROMPT_VERSION,
         model=model_id,
+        usage=TokenUsage.model_validate(usage),
     )
 
 
@@ -72,7 +82,10 @@ def parse_llm_payload(raw: Any) -> PostmortemLLMOutput:
         data = raw
     else:
         raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
-    return PostmortemLLMOutput.model_validate(data)
+    if not isinstance(data, dict):
+        raise ValueError("post-mortem payload must be an object")
+    claims, _dropped = parse_claims(data.get("claims"))
+    return PostmortemLLMOutput.model_validate({**data, "claims": claims})
 
 
 _SYSTEM_PROMPT = """You are runcloud9-ai, a post-mortem analyst for distributed systems lab sessions.
@@ -86,17 +99,7 @@ Output JSON with this shape:
   "insufficient_evidence": [ "optional notes on what evidence would settle open questions" ]
 }
 
-Each claim object:
-- scope: "component" | "pair" | "topology"
-- components: string array of component roles
-- aspect: "what" | "why" | "how" | "insufficient_evidence"
-- text: grounded prose; every number must match a cited fact
-- fact_refs: array of fact ref strings from the ledger (required unless aspect is insufficient_evidence)
-- grounding: "authored" | "inferred" | "abstained"
-- mechanism_id: set when grounding is authored and a library mechanism fits
-- proposed_mechanism: required when grounding is inferred (trigger, config_precondition, causal_chain)
-- confidence: "high" | "medium" | "low" (optional)
-- observed_gap_seconds: optional float when asserting timing between events
+""" + CLAIM_SHAPE + """
 
 Rules:
 1. Prefer library mechanisms from AIContext.mechanisms when their trigger rules fired and preconditions match the design. Set grounding to authored and mechanism_id to that library id.

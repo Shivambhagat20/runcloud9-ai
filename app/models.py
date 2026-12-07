@@ -147,6 +147,7 @@ class PostmortemResponse(_ExtraModel):
     catalog_version: str = Field(default="", alias="catalogVersion")
     prompt_version: str = Field(default="postmortem-v1", alias="promptVersion")
     model: str = Field(default="none")
+    usage: TokenUsage = Field(default_factory=lambda: TokenUsage())
 
 
 class ChatTurn(_ExtraModel):

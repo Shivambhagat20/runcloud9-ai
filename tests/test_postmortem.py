@@ -105,8 +105,8 @@ def test_generate_postmortem_with_mocked_llm(monkeypatch: pytest.MonkeyPatch) ->
     raw = json.loads((FIXTURES_DIR / "clean.json").read_text(encoding="utf-8"))
     ctx = AIContext.model_validate(raw)
 
-    def fake_complete(**_kwargs: object) -> str:
-        return json.dumps(
+    def fake_complete(**_kwargs: object) -> tuple[str, dict[str, int]]:
+        content = json.dumps(
             {
                 "claims": [
                     {
@@ -127,6 +127,7 @@ def test_generate_postmortem_with_mocked_llm(monkeypatch: pytest.MonkeyPatch) ->
                 "insufficientEvidence": [],
             }
         )
+        return content, {"promptTokens": 900, "completionTokens": 100, "totalTokens": 1000}
 
     response = generate_postmortem(ctx, catalog, complete_fn=fake_complete, model="test/model")
 
@@ -137,3 +138,4 @@ def test_generate_postmortem_with_mocked_llm(monkeypatch: pytest.MonkeyPatch) ->
     assert len(response.claims) == 1
     assert response.claims[0].grounding == "inferred"
     assert response.claims[0].proposed_mechanism is not None
+    assert response.usage.total_tokens == 1000
