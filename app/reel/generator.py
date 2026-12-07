@@ -7,11 +7,11 @@ import os
 from typing import Any, Callable
 
 from app.claims import MECHANISM_RULE, SLOT_RULE, parse_claims
-from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_OFF, complete_json_with_usage
 from app.models import AIContext, Claim
 
 PROMPT_VERSION = "reel-captions-v3"
-MAX_OUTPUT_TOKENS = 400
+MAX_OUTPUT_TOKENS = 1500
 
 
 def generate_reel_captions(
@@ -33,6 +33,7 @@ def generate_reel_captions(
         model=model_id,
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
+        **THINKING_OFF,
     )
     content, usage = _split_completion(raw)
     parsed = _parse_payload(content)

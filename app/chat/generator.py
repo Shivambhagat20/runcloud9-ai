@@ -8,12 +8,12 @@ from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
 from app.claims import CLAIM_SHAPE, parse_claims
-from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_OFF, complete_json_with_usage
 from app.models import AIContext, ChatLLMOutput, ChatResponse, ChatTurn, TokenUsage
 from app.retry import complete_and_parse
 
 PROMPT_VERSION = "chat-v4"
-MAX_OUTPUT_TOKENS = 800
+MAX_OUTPUT_TOKENS = 2000
 
 
 def generate_chat(
@@ -47,6 +47,7 @@ def generate_chat(
         model=model_id,
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
+        **THINKING_OFF,
     )
     return ChatResponse(
         status="ok",

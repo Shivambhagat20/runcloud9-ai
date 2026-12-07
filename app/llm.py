@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any
+from typing import Any, Final
 
 from litellm import completion
 
 DEFAULT_MODEL = os.getenv("BRAIN_MODEL", "anthropic/claude-haiku-5-5")
 REQUEST_TIMEOUT_SECONDS = 60.0
+
+# Claude Haiku 5.5 thinks by default, and thinking tokens count against
+# max_tokens. A route that sends no thinking setting can spend its whole
+# max_tokens on thinking and return no JSON. Every route sends one of these.
+THINKING_OFF: Final[dict[str, Any]] = {"thinking": {"type": "disabled"}}
+THINKING_LOW: Final[dict[str, Any]] = {"reasoning_effort": "low"}
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +78,14 @@ def complete_json_with_usage(
         "completionTokens": completion_tokens,
         "totalTokens": total,
     }
+    logger.info(
+        "model call: model=%s finish_reason=%s max_tokens=%s prompt_tokens=%d completion_tokens=%d",
+        model,
+        finish_reason,
+        kwargs.get("max_tokens"),
+        prompt,
+        completion_tokens,
+    )
     if content is None:
         raise EmptyContentError(finish_reason, counts)
     return content, counts

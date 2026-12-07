@@ -8,12 +8,14 @@ from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
 from app.claims import CLAIM_SHAPE, parse_claims
-from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
+from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_LOW, complete_json_with_usage
 from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
 from app.retry import complete_and_parse
 
 PROMPT_VERSION = "postmortem-v5"
-MAX_OUTPUT_TOKENS = 2000
+# Thinking tokens count against this limit. The post-mortem keeps a short
+# think at low effort, so the limit must leave room for both parts.
+MAX_OUTPUT_TOKENS = 8000
 
 
 def generate_postmortem(
@@ -47,6 +49,7 @@ def generate_postmortem(
         model=model_id,
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
+        **THINKING_LOW,
     )
     return PostmortemResponse(
         status="ok",

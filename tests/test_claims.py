@@ -104,7 +104,72 @@ def test_each_route_limits_output_and_time(monkeypatch: pytest.MonkeyPatch) -> N
     reel.generate_reel_captions(_context(), [], complete_fn=reel_fn)
 
     got = [(c[0]["max_tokens"], c[0]["timeout"]) for c in (chat_calls, pm_calls, reel_calls)]
-    assert got == [(800, 60.0), (2000, 60.0), (400, 60.0)]
+    assert got == [(2000, 60.0), (8000, 60.0), (1500, 60.0)]
+
+
+def test_each_route_sets_thinking(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A route with no thinking setting gets the model default, which can use all of max_tokens."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    chat_fn, chat_calls = _fake(json.dumps({"reply": "hi"}))
+    pm_fn, pm_calls = _fake(json.dumps({"summary": "s"}))
+    reel_fn, reel_calls = _fake(json.dumps({"captions": []}))
+
+    _chat(chat_fn)
+    postmortem.generate_postmortem(_context(), _Catalog(), complete_fn=pm_fn)
+    reel.generate_reel_captions(_context(), [], complete_fn=reel_fn)
+
+    assert chat_calls[0]["thinking"] == {"type": "disabled"}
+    assert reel_calls[0]["thinking"] == {"type": "disabled"}
+    assert pm_calls[0]["reasoning_effort"] == "low"
+    assert "thinking" not in pm_calls[0]
+
+
+def test_complete_json_forwards_thinking_and_logs_tokens(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def completion(**kwargs: Any) -> Any:
+        seen.update(kwargs)
+        return _response('{"reply": "x"}')
+
+    monkeypatch.setattr(llm, "completion", completion)
+    with caplog.at_level("INFO", logger="app.llm"):
+        llm.complete_json_with_usage([], max_tokens=800, **llm.THINKING_OFF)
+    assert seen["thinking"] == {"type": "disabled"}
+    assert "max_tokens=800 prompt_tokens=3 completion_tokens=2" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("setting", "want_thinking", "want_effort"),
+    [
+        (llm.THINKING_OFF, {"type": "disabled"}, None),
+        (llm.THINKING_LOW, {"type": "adaptive"}, "low"),
+    ],
+)
+def test_litellm_sends_thinking_setting_to_anthropic(
+    setting: dict[str, Any], want_thinking: dict[str, str], want_effort: str | None
+) -> None:
+    """Build the Anthropic request body offline. Fails if a LiteLLM upgrade drops the setting."""
+    from litellm.llms.anthropic.chat.transformation import AnthropicConfig
+
+    model = llm.DEFAULT_MODEL.removeprefix("anthropic/")
+    config = AnthropicConfig()
+    optional = config.map_openai_params(
+        non_default_params={"response_format": {"type": "json_object"}, "max_tokens": 800, **setting},
+        optional_params={},
+        model=model,
+        drop_params=False,
+    )
+    body = config.transform_request(
+        model=model,
+        messages=[{"role": "user", "content": "hi"}],
+        optional_params=dict(optional),
+        litellm_params={},
+        headers={},
+    )
+    assert body["thinking"]["type"] == want_thinking["type"]
+    assert (body.get("output_config") or {}).get("effort") == want_effort
 
 
 def _response(content: str | None, tool_calls: list[Any] | None = None) -> Any:
