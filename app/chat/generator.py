@@ -12,7 +12,7 @@ from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_u
 from app.models import AIContext, ChatLLMOutput, ChatResponse, ChatTurn, TokenUsage
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "chat-v3"
+PROMPT_VERSION = "chat-v4"
 MAX_OUTPUT_TOKENS = 800
 
 

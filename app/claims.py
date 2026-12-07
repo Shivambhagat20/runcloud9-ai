@@ -18,6 +18,15 @@ SLOT_RULE = """Numbers in claim text:
 - The only digits you may type are in percentile names (p50, p95, p99), component names (db1), status classes (5xx), and "HTTP 503".
 - A claim that breaks these rules is discarded."""
 
+MECHANISM_RULE = """Mechanisms:
+- grounding "authored": mechanism_id names a library mechanism whose trigger rule fired in this session.
+- grounding "inferred": proposed_mechanism is required, with all of:
+  - trigger: the id of a rule that fired (a fact:rule:<id> fact exists)
+  - precondition: {"role": <designConfig role>, "key": <setting name>, "anyOf": [<values as strings>]} that is true for this design
+  - causal_chain: array of short steps
+  The claim's fact refs must include the fact:config:<instance>.<setting> fact that the precondition names.
+- If you cannot fill all of these, use grounding "abstained"."""
+
 CLAIM_SHAPE = """Each claim object:
 - scope: "component" | "pair" | "topology"
 - components: string array of component roles
@@ -26,12 +35,12 @@ CLAIM_SHAPE = """Each claim object:
 - fact_refs: array of fact ref strings from the ledger (required unless aspect is insufficient_evidence)
 - grounding: "authored" | "inferred" | "abstained"
 - mechanism_id: set when grounding is authored and a library mechanism fits
-- proposed_mechanism: required when grounding is inferred (trigger, config_precondition, causal_chain)
+- proposed_mechanism: required when grounding is inferred (see Mechanisms)
 - confidence: "high" | "medium" | "low" (optional)
 - observed_gap_seconds: optional float when asserting timing between events
 Never use a field named claim. Put the sentence in text.
 
-""" + SLOT_RULE
+""" + MECHANISM_RULE + "\n\n" + SLOT_RULE
 """Prompt fragment that lists every claim field. Both prompts include it verbatim."""
 
 
