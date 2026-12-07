@@ -12,7 +12,7 @@ from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_u
 from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "postmortem-v4"
+PROMPT_VERSION = "postmortem-v5"
 MAX_OUTPUT_TOKENS = 2000
 
 
