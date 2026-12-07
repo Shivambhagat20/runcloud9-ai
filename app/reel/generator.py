@@ -6,11 +6,11 @@ import json
 import os
 from typing import Any, Callable
 
-from app.claims import parse_claims
+from app.claims import SLOT_RULE, parse_claims
 from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_usage
 from app.models import AIContext, Claim
 
-PROMPT_VERSION = "reel-captions-v1"
+PROMPT_VERSION = "reel-captions-v2"
 MAX_OUTPUT_TOKENS = 400
 
 
@@ -159,5 +159,7 @@ Output JSON:
 }
 
 Prefer a library mechanism from the context when its trigger fired. Otherwise grounding inferred needs proposedMechanism with trigger, config_precondition, and causalChain.
-Every number in text must match a cited fact. If you cannot ground a highlight, omit that caption.
-"""
+If you cannot ground a highlight, omit that caption.
+Fact slots belong only in claim text. Never put a slot in "throughline".
+
+""" + SLOT_RULE

@@ -27,4 +27,4 @@ def test_chat_skipped_without_api_key() -> None:
     body = response.json()
     assert body["status"] == "skipped"
     assert body["claims"] == []
-    assert body["promptVersion"] == "chat-v2"
+    assert body["promptVersion"] == "chat-v3"

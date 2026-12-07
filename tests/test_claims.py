@@ -11,7 +11,7 @@ import pytest
 
 from app import llm
 from app.chat import generator as chat
-from app.claims import CLAIM_SHAPE, parse_claims
+from app.claims import CLAIM_SHAPE, SLOT_RULE, parse_claims
 from app.models import AIContext, ChatTurn
 from app.postmortem import generator as postmortem
 from app.reel import generator as reel
@@ -141,3 +141,8 @@ def test_complete_json_blank_content_raises_with_usage(monkeypatch: pytest.Monke
 def test_prompts_share_claim_shape() -> None:
     assert CLAIM_SHAPE in chat._SYSTEM_PROMPT
     assert CLAIM_SHAPE in postmortem._SYSTEM_PROMPT
+
+
+def test_every_prompt_explains_fact_slots() -> None:
+    for prompt in (chat._SYSTEM_PROMPT, postmortem._SYSTEM_PROMPT, reel._SYSTEM_PROMPT):
+        assert SLOT_RULE in prompt

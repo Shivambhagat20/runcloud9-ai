@@ -12,7 +12,7 @@ from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_u
 from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "postmortem-v3"
+PROMPT_VERSION = "postmortem-v4"
 MAX_OUTPUT_TOKENS = 2000
 
 
@@ -100,6 +100,8 @@ Output JSON with this shape:
 }
 
 """ + CLAIM_SHAPE + """
+
+Fact slots belong only in claim text. Never put a slot in "summary" or "insufficient_evidence".
 
 Rules:
 1. Prefer library mechanisms from AIContext.mechanisms when their trigger rules fired and preconditions match the design. Set grounding to authored and mechanism_id to that library id.
