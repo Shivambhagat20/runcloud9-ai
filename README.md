@@ -21,7 +21,7 @@ tests/test_contract.py Fixture parse + API smoke tests
 
 GitHub Actions runs `pytest` and the offline eval harness on pull requests and pushes to `main`. No API keys; tests do not call the LLM.
 
-On push to `main`, after `test` passes, the **deploy** job builds the Docker image, pushes to `us-central1-docker.pkg.dev/runcloud9-505411/cloud9-images/runcloud9-ai`, applies `k8s/deployment.yaml`, and rolls out `runcloud9-ai` in GKE (`cloud9-system`). Requires the same GitHub secrets as the ganymede API deploy: `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT`.
+On push to `main`, after `test` passes, the **deploy** job builds the Docker image, pushes to `us-central1-docker.pkg.dev/runcloud9-514803/cloud9-images/runcloud9-ai`, applies `k8s/deployment.yaml`, and rolls out `runcloud9-ai` in GKE (`cloud9-system`). Requires the same GitHub secrets as the ganymede API deploy: `GCP_WORKLOAD_IDENTITY_PROVIDER` and `GCP_SERVICE_ACCOUNT`.
 
 ## Offline eval
 
