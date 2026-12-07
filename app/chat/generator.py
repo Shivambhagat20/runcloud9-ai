@@ -12,7 +12,7 @@ from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, complete_json_with_u
 from app.models import AIContext, ChatLLMOutput, ChatResponse, ChatTurn, TokenUsage
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "chat-v2"
+PROMPT_VERSION = "chat-v3"
 MAX_OUTPUT_TOKENS = 800
 
 
@@ -118,5 +118,6 @@ When you assert causation, attach structured claims with fact_refs and grounding
 Keep replies concise and student-readable. If evidence is insufficient, say so in the reply and return no speculative claims.
 
 Respond with JSON: {"reply": "...", "claims": [...]}
+Fact slots belong only in claim text. The student sees "reply" as you write it, so never put a slot in it.
 
 """ + CLAIM_SHAPE
