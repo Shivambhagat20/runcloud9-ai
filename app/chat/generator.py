@@ -8,6 +8,7 @@ from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
 from app.claims import CLAIM_SHAPE, parse_claims
+from app.json_reply import extract_json_object
 from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_OFF, complete_json_with_usage
 from app.models import AIContext, ChatLLMOutput, ChatResponse, ChatTurn, TokenUsage
 from app.retry import complete_and_parse
@@ -99,13 +100,11 @@ def build_messages(
 
 def parse_llm_payload(raw: Any) -> ChatLLMOutput:
     if isinstance(raw, str):
-        data = json.loads(raw)
+        data = extract_json_object(raw, route="chat")
     elif isinstance(raw, dict):
         data = raw
     else:
         raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
-    if not isinstance(data, dict):
-        raise ValueError("chat payload must be an object")
     reply = data.get("reply")
     claims, _dropped = parse_claims(data.get("claims"))
     return ChatLLMOutput(reply=reply if isinstance(reply, str) else "", claims=claims)

@@ -6,7 +6,7 @@ import logging
 import os
 from typing import Any, Final
 
-from litellm import completion
+from litellm import BadRequestError, completion
 
 DEFAULT_MODEL = os.getenv("BRAIN_MODEL", "anthropic/claude-haiku-5-5")
 REQUEST_TIMEOUT_SECONDS = 60.0
@@ -16,6 +16,12 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 # max_tokens on thinking and return no JSON. Every route sends one of these.
 THINKING_OFF: Final[dict[str, Any]] = {"thinking": {"type": "disabled"}}
 THINKING_LOW: Final[dict[str, Any]] = {"reasoning_effort": "low"}
+
+# LiteLLM sends nothing to Anthropic for json_object, so on its own it does not
+# make Claude return bare JSON. It stays for BRAIN_MODEL values from providers
+# that honor it. A route that needs a guarantee passes a json_schema instead,
+# and every parser reads the reply with app.json_reply.
+_JSON_OBJECT: Final[dict[str, Any]] = {"type": "json_object"}
 
 logger = logging.getLogger(__name__)
 
@@ -56,12 +62,20 @@ def complete_json_with_usage(
     kwargs.setdefault("timeout", REQUEST_TIMEOUT_SECONDS)
     # Retries stay in the generators, so there is exactly one retry policy.
     kwargs.setdefault("num_retries", 0)
-    response = completion(
-        model=model,
-        messages=messages,
-        response_format={"type": "json_object"},
-        **kwargs,
-    )
+    response_format = kwargs.pop("response_format", _JSON_OBJECT)
+    try:
+        response = completion(
+            model=model, messages=messages, response_format=response_format, **kwargs
+        )
+    except BadRequestError:
+        if response_format["type"] != "json_schema":
+            raise
+        # A rejected schema must not block the route. The parser can still read
+        # a reply that was not constrained.
+        logger.warning("model rejected the reply schema, calling without it", exc_info=True)
+        response = completion(
+            model=model, messages=messages, response_format=_JSON_OBJECT, **kwargs
+        )
     choice = response.choices[0]
     finish_reason = getattr(choice, "finish_reason", None)
     if finish_reason == "length":
