@@ -8,8 +8,10 @@ from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
 from app.claims import CLAIM_SHAPE, parse_claims
+from app.json_reply import extract_json_object
 from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_LOW, complete_json_with_usage
 from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
+from app.postmortem.schema import POSTMORTEM_RESPONSE_FORMAT
 from app.retry import complete_and_parse
 
 PROMPT_VERSION = "postmortem-v5"
@@ -49,6 +51,7 @@ def generate_postmortem(
         model=model_id,
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
+        response_format=POSTMORTEM_RESPONSE_FORMAT,
         **THINKING_LOW,
     )
     return PostmortemResponse(
@@ -80,13 +83,11 @@ def build_messages(context: AIContext, rules_catalog: dict[str, Any]) -> list[di
 
 def parse_llm_payload(raw: Any) -> PostmortemLLMOutput:
     if isinstance(raw, str):
-        data = json.loads(raw)
+        data = extract_json_object(raw, route="postmortem")
     elif isinstance(raw, dict):
         data = raw
     else:
         raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
-    if not isinstance(data, dict):
-        raise ValueError("post-mortem payload must be an object")
     claims, _dropped = parse_claims(data.get("claims"))
     return PostmortemLLMOutput.model_validate({**data, "claims": claims})
 

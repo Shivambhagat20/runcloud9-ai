@@ -92,3 +92,16 @@ def test_post_reel_captions_route(monkeypatch: pytest.MonkeyPatch) -> None:
     body = response.json()
     assert body["captions"] == []
     assert body["usage"]["promptTokens"] == 0
+
+
+def test_reel_captions_retry_once_on_a_bad_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    replies = iter(["no json here", '```json\n{"throughline": "One.", "captions": []}\n```'])
+
+    def fake_complete(**_kwargs: object) -> tuple[str, dict[str, int]]:
+        return next(replies), {"promptTokens": 5, "completionTokens": 2, "totalTokens": 7}
+
+    out = generate_reel_captions(_context(), [], complete_fn=fake_complete)
+
+    assert out["throughline"] == "One."
+    assert out["usage"]["totalTokens"] == 14

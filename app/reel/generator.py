@@ -7,8 +7,10 @@ import os
 from typing import Any, Callable
 
 from app.claims import MECHANISM_RULE, SLOT_RULE, parse_claims
+from app.json_reply import extract_json_object
 from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_OFF, complete_json_with_usage
 from app.models import AIContext, Claim
+from app.retry import complete_and_parse
 
 PROMPT_VERSION = "reel-captions-v3"
 MAX_OUTPUT_TOKENS = 1500
@@ -28,15 +30,15 @@ def generate_reel_captions(
 
     model_id = model or DEFAULT_MODEL
     complete = complete_fn or complete_json_with_usage
-    raw = complete(
+    parsed, usage = complete_and_parse(
+        complete,
+        _parse_payload,
         messages=build_messages(context, highlights),
         model=model_id,
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
         **THINKING_OFF,
     )
-    content, usage = _split_completion(raw)
-    parsed = _parse_payload(content)
     allowed = _highlight_rule_ids(highlights)
     captions = []
     for item in parsed.get("captions") or []:
@@ -112,28 +114,10 @@ def _highlight_rule_ids(highlights: list[dict[str, Any]]) -> set[str]:
 
 def _parse_payload(raw: Any) -> dict[str, Any]:
     if isinstance(raw, str):
-        data = json.loads(raw)
-    elif isinstance(raw, dict):
-        data = raw
-    else:
-        raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
-    if not isinstance(data, dict):
-        raise TypeError("reel caption payload must be an object")
-    return data
-
-
-def _split_completion(raw: Any) -> tuple[Any, dict[str, int]]:
-    usage = {"promptTokens": 0, "completionTokens": 0, "totalTokens": 0}
-    if isinstance(raw, tuple) and len(raw) == 2:
-        content, reported = raw
-        if isinstance(reported, dict):
-            usage = {
-                "promptTokens": int(reported.get("promptTokens") or 0),
-                "completionTokens": int(reported.get("completionTokens") or 0),
-                "totalTokens": int(reported.get("totalTokens") or 0),
-            }
-        return content, usage
-    return raw, usage
+        return extract_json_object(raw, route="reel captions")
+    if isinstance(raw, dict):
+        return raw
+    raise TypeError(f"unexpected LLM payload type: {type(raw)!r}")
 
 
 _SYSTEM_PROMPT = """You write short highlight captions for a distributed systems lab session.

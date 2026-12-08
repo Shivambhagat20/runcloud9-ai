@@ -139,3 +139,28 @@ def test_generate_postmortem_with_mocked_llm(monkeypatch: pytest.MonkeyPatch) ->
     assert response.claims[0].grounding == "inferred"
     assert response.claims[0].proposed_mechanism is not None
     assert response.usage.total_tokens == 1000
+
+
+def test_generate_postmortem_reads_a_fenced_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    raw = json.loads((FIXTURES_DIR / "clean.json").read_text(encoding="utf-8"))
+    ctx = AIContext.model_validate(raw)
+    transport = httpx.MockTransport(
+        lambda _request: httpx.Response(200, json={"catalogVersion": "2", "rules": []})
+    )
+    catalog = RulesCatalogClient(
+        base_url="http://api.test",
+        client=httpx.Client(transport=transport, base_url="http://api.test"),
+    )
+    seen: dict[str, object] = {}
+
+    def fake_complete(**kwargs: object) -> tuple[str, dict[str, int]]:
+        seen.update(kwargs)
+        reply = 'Here is the analysis:\n```json\n{"claims": [], "summary": "Clean run."}\n```'
+        return reply, {"promptTokens": 1, "completionTokens": 1, "totalTokens": 2}
+
+    response = generate_postmortem(ctx, catalog, complete_fn=fake_complete)
+
+    assert response.status == "ok"
+    assert response.summary == "Clean run."
+    assert seen["response_format"]["type"] == "json_schema"
