@@ -14,7 +14,7 @@ from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, Token
 from app.postmortem.schema import POSTMORTEM_RESPONSE_FORMAT
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "postmortem-v5"
+PROMPT_VERSION = "postmortem-v6"
 # Thinking tokens count against this limit. The post-mortem keeps a short
 # think at low effort, so the limit must leave room for both parts.
 MAX_OUTPUT_TOKENS = 8000
@@ -117,7 +117,7 @@ Rules:
 Fact kinds in the ledger:
 - derived: computed from live metrics. Treat fact:derived:cache.expectedOpsPerAppRequest as a read-path model only (payload source is model, covers read_path). fact:derived:cache.opsPerAppRequest is observed request-path Redis ops/s divided by completed app http_requests_total rate (not the loadgen target). fact:derived:cache.flusherOpsPerSec is SCAN rate for write-behind flushers; never fold it into ops per app request. fact:derived:cache.readPathResidualOpsPerSec is what remains after the read-path model (writes, flusher GET/DEL mixed into get/del, or commands outside the allowlist). fact:derived:db.readShare.<host> is each replica's share of rate(db_read_total[10s]); fact:derived:db.replicaReadImbalance is max share minus 1/n over that same window, not lifetime counter totals.
 - wiring: credential-free deploy env for how a node reaches DB, cache, or replicas (fact:wiring:<source>-><target>.<field>). Use with fact:config:loadgen.mix.<endpoint> to explain write traffic that does not fit the read-path cache model.
-- trace: bounded sampled request journeys (fact:trace:<requestId>) with span timings; cite when explaining a concrete slow or miss-heavy request path.
+- trace: bounded sampled request journeys (fact:trace:<requestId>) with span timings; cite when explaining a concrete slow or miss-heavy request path. A statement may carry plan, a one-line summary of the Postgres plan such as "Seq Scan on posts, 50000 rows est., cost 1200.0". It is the planner's estimate, not a measurement: never report its rows or cost as observed rows or time. Only some requests carry plan, so a missing plan says nothing about how a query ran.
 
 Cache read-path model (do not invent command counts):
 - Cache-aside miss: two read commands plus one SET. Cache-aside hit: one read command.
