@@ -133,7 +133,7 @@ def test_design_card_comes_first_and_shows_the_share_as_a_slot() -> None:
     assert user.startswith(
         "How this design works (from the template):\n"
         "POST /checkout ({fact:config:loadgen.mix.checkout#weight} = 30% of traffic): Checkout\n"
-        "  - db: lower the stock. One transaction. (no queue)\n"
+        "  - db: lower the stock. (no queue)\n"
         "  - cache: DEL the product list\n"
         "Background job\n\n"
         "Session AIContext"

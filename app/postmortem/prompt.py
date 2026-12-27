@@ -59,11 +59,8 @@ def design_card(run: Run) -> str:
     for journey in run.journeys or []:
         lines.append(_journey_line(journey, facts))
         for step in journey.steps or []:
-            action = step.action
-            if step.detail:
-                action = f"{action.rstrip('.')}. {step.detail}"
             condition = f" ({step.condition})" if step.condition else ""
-            lines.append(f"  - {step.component}: {action}{condition}")
+            lines.append(f"  - {step.component}: {step.action}{condition}")
     return "\n".join(lines)
 
 
