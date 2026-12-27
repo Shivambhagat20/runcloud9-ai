@@ -104,7 +104,7 @@ def test_each_route_limits_output_and_time(monkeypatch: pytest.MonkeyPatch) -> N
     reel.generate_reel_captions(_context(), [], complete_fn=reel_fn)
 
     got = [(c[0]["max_tokens"], c[0]["timeout"]) for c in (chat_calls, pm_calls, reel_calls)]
-    assert got == [(2000, 60.0), (8000, 60.0), (1500, 60.0)]
+    assert got == [(2000, 60.0), (32000, 150.0), (1500, 60.0)]
 
 
 def test_each_route_sets_thinking(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -120,7 +120,7 @@ def test_each_route_sets_thinking(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert chat_calls[0]["thinking"] == {"type": "disabled"}
     assert reel_calls[0]["thinking"] == {"type": "disabled"}
-    assert pm_calls[0]["reasoning_effort"] == "low"
+    assert pm_calls[0]["reasoning_effort"] == "high"
     assert "thinking" not in pm_calls[0]
 
 
@@ -144,7 +144,7 @@ def test_complete_json_forwards_thinking_and_logs_tokens(
     ("setting", "want_thinking", "want_effort"),
     [
         (llm.THINKING_OFF, {"type": "disabled"}, None),
-        (llm.THINKING_LOW, {"type": "adaptive"}, "low"),
+        ({"reasoning_effort": "high"}, {"type": "adaptive"}, "high"),
     ],
 )
 def test_litellm_sends_thinking_setting_to_anthropic(

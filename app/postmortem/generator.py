@@ -3,21 +3,30 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from typing import Any, Callable
 
 from app.catalog import RulesCatalogClient
 from app.claims import CLAIM_SHAPE, parse_claims
 from app.json_reply import extract_json_object
-from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_LOW, complete_json_with_usage
+from app.llm import complete_json_with_usage
 from app.models import AIContext, PostmortemLLMOutput, PostmortemResponse, TokenUsage
 from app.postmortem.schema import POSTMORTEM_RESPONSE_FORMAT
 from app.retry import complete_and_parse
 
 PROMPT_VERSION = "postmortem-v6"
-# Thinking tokens count against this limit. The post-mortem keeps a short
-# think at low effort, so the limit must leave room for both parts.
-MAX_OUTPUT_TOKENS = 8000
+DEFAULT_MODEL = "anthropic/claude-haiku-5-5"
+DEFAULT_EFFORT = "high"
+_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+# Thinking tokens count against this limit. At high effort one reply can use
+# more than 20,000 tokens, so the limit must leave room for both parts.
+MAX_OUTPUT_TOKENS = 32000
+# The Go client gives a post-mortem 180 s. This limit is lower, so this service
+# reports the timeout itself.
+REQUEST_TIMEOUT_SECONDS = 150.0
+
+logger = logging.getLogger(__name__)
 
 
 def generate_postmortem(
@@ -42,7 +51,7 @@ def generate_postmortem(
     catalog = catalog_client.fetch()
     catalog_version = str(catalog.get("catalogVersion") or context.catalog_version)
     messages = build_messages(context, catalog)
-    model_id = model or DEFAULT_MODEL
+    model_id = model or os.getenv("POSTMORTEM_MODEL") or DEFAULT_MODEL
     complete = complete_fn or complete_json_with_usage
     parsed, usage = complete_and_parse(
         complete,
@@ -52,7 +61,7 @@ def generate_postmortem(
         max_tokens=MAX_OUTPUT_TOKENS,
         timeout=REQUEST_TIMEOUT_SECONDS,
         response_format=POSTMORTEM_RESPONSE_FORMAT,
-        **THINKING_LOW,
+        reasoning_effort=_effort(),
     )
     return PostmortemResponse(
         status="ok",
@@ -65,6 +74,17 @@ def generate_postmortem(
         model=model_id,
         usage=TokenUsage.model_validate(usage),
     )
+
+
+def _effort() -> str:
+    """Return POSTMORTEM_EFFORT, or the default when the value is empty or unknown."""
+    effort = os.getenv("POSTMORTEM_EFFORT", DEFAULT_EFFORT)
+    if effort in _EFFORTS:
+        return effort
+    logger.warning(
+        "POSTMORTEM_EFFORT=%r is not one of %s, using %s", effort, ", ".join(_EFFORTS), DEFAULT_EFFORT
+    )
+    return DEFAULT_EFFORT
 
 
 def build_messages(context: AIContext, rules_catalog: dict[str, Any]) -> list[dict[str, str]]:

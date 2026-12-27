@@ -13,9 +13,9 @@ REQUEST_TIMEOUT_SECONDS = 60.0
 
 # Claude Haiku 5.5 thinks by default, and thinking tokens count against
 # max_tokens. A route that sends no thinking setting can spend its whole
-# max_tokens on thinking and return no JSON. Every route sends one of these.
+# max_tokens on thinking and return no JSON. So chat and reel captions send
+# THINKING_OFF, and the post-mortem sends its own reasoning_effort.
 THINKING_OFF: Final[dict[str, Any]] = {"thinking": {"type": "disabled"}}
-THINKING_LOW: Final[dict[str, Any]] = {"reasoning_effort": "low"}
 
 # LiteLLM sends nothing to Anthropic for json_object, so on its own it does not
 # make Claude return bare JSON. It stays for BRAIN_MODEL values from providers
