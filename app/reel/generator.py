@@ -12,7 +12,7 @@ from app.llm import DEFAULT_MODEL, REQUEST_TIMEOUT_SECONDS, THINKING_OFF, comple
 from app.models import AIContext, Claim
 from app.retry import complete_and_parse
 
-PROMPT_VERSION = "reel-captions-v3"
+PROMPT_VERSION = "reel-captions-v4"
 MAX_OUTPUT_TOKENS = 1500
 
 
@@ -145,6 +145,6 @@ Output JSON:
 
 Prefer a library mechanism from the context when its trigger fired.
 If you cannot ground a highlight, omit that caption.
-Fact slots belong only in claim text. Never put a slot in "throughline".
+The slot rules apply to "throughline" too. Put a fact slot wherever a number goes in "throughline". The server drops a throughline sentence that has a typed number or an unknown slot.
 
 """ + MECHANISM_RULE + "\n\n" + SLOT_RULE

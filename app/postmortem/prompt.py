@@ -144,7 +144,9 @@ Output JSON with this shape:
 """
 
 _FREE_TEXT_RULE = (
-    'Fact slots belong only in claim text. Never put a slot in "summary" or "insufficient_evidence".'
+    'The slot rules apply to "summary" and "insufficient_evidence" too. Put a fact slot wherever a '
+    "number goes there. The server drops a summary sentence or an evidence note that has a typed "
+    "number or an unknown slot."
 )
 
 _PROCEDURE = """How to work. Do these steps in your reasoning before you write any claim:

@@ -213,3 +213,16 @@ def test_every_prompt_explains_fact_slots() -> None:
     for prompt in (chat._SYSTEM_PROMPT, system_prompt(_context()), reel._SYSTEM_PROMPT):
         assert SLOT_RULE in prompt
         assert MECHANISM_RULE in prompt
+
+
+def test_free_text_takes_fact_slots() -> None:
+    prompts = {
+        chat._SYSTEM_PROMPT: ['"reply"'],
+        system_prompt(_context()): ['"summary"', '"insufficient_evidence"'],
+        reel._SYSTEM_PROMPT: ['"throughline"'],
+    }
+    for prompt, keys in prompts.items():
+        assert f"The slot rules apply to {' and '.join(keys)} too." in prompt
+        assert "Fact slots belong only in claim text" not in prompt
+        assert "ever put a slot" not in prompt
+    assert (chat.PROMPT_VERSION, reel.PROMPT_VERSION) == ("chat-v5", "reel-captions-v4")
