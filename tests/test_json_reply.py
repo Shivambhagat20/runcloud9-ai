@@ -11,6 +11,7 @@ from litellm.llms.anthropic.chat.transformation import AnthropicConfig
 
 from app import llm
 from app.json_reply import extract_json_object
+from app.postmortem import generator as postmortem
 from app.postmortem.schema import POSTMORTEM_RESPONSE_FORMAT
 
 _WANT = {"summary": "ok", "claims": [{"text": "p99 {fact:metric:a} } {"}]}
@@ -110,15 +111,15 @@ def test_bad_request_without_a_schema_is_not_retried(monkeypatch: pytest.MonkeyP
     assert len(calls) == 1
 
 
-def test_litellm_sends_the_schema_with_low_effort() -> None:
+def test_litellm_sends_the_schema_with_high_effort() -> None:
     """Build the Anthropic request offline. Fails if a LiteLLM upgrade drops the schema."""
-    model = llm.DEFAULT_MODEL.removeprefix("anthropic/")
+    model = postmortem.DEFAULT_MODEL.removeprefix("anthropic/")
     config = AnthropicConfig()
     optional = config.map_openai_params(
         non_default_params={
             "response_format": POSTMORTEM_RESPONSE_FORMAT,
-            "max_tokens": 800,
-            **llm.THINKING_LOW,
+            "max_tokens": postmortem.MAX_OUTPUT_TOKENS,
+            "reasoning_effort": postmortem.DEFAULT_EFFORT,
         },
         optional_params={},
         model=model,
@@ -134,7 +135,7 @@ def test_litellm_sends_the_schema_with_low_effort() -> None:
     )
     sent = body.get("output_format") or body["output_config"]["format"]
     assert sent["schema"] == POSTMORTEM_RESPONSE_FORMAT["json_schema"]["schema"]
-    assert body["output_config"]["effort"] == "low"
+    assert body["output_config"]["effort"] == "high"
     if "output_format" in body:
         # The API rejects the old field without this header.
         assert "structured-outputs-2025-11-13" in headers["anthropic-beta"]

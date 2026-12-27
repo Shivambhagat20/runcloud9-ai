@@ -25,6 +25,8 @@ class Fact(_ExtraModel):
     value: Any = None
     freshness: SignalFreshness | None = None
     timestamp: datetime | None = None
+    unit: str | None = None
+    field_units: dict[str, str] | None = Field(default=None, alias="fieldUnits")
 
 
 class SignalDescriptor(_ExtraModel):
@@ -89,6 +91,24 @@ class ComponentInternal(_ExtraModel):
     instances: list[InstanceInternal] = Field(default_factory=list)
 
 
+class JourneyStep(_ExtraModel):
+    component: str = ""
+    action: str = ""
+    detail: str | None = None
+    condition: str | None = None
+
+
+class Journey(_ExtraModel):
+    """What one request does in this design. share_ref names its load mix fact."""
+
+    id: str = ""
+    method: str = ""
+    path: str = ""
+    label: str = ""
+    share_ref: str | None = Field(default=None, alias="shareRef")
+    steps: list[JourneyStep] | None = None
+
+
 class Run(_ExtraModel):
     role: str
     design_config: DesignConfig = Field(alias="designConfig")
@@ -101,6 +121,7 @@ class Run(_ExtraModel):
     mechanisms: list[Mechanism] | None = None
     events: list[dict[str, Any]] = Field(default_factory=list)
     trajectories: dict[str, Any] = Field(default_factory=dict)
+    journeys: list[Journey] | None = None
 
 
 class AIContext(_ExtraModel):

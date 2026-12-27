@@ -14,6 +14,7 @@ from app.chat import generator as chat
 from app.claims import CLAIM_SHAPE, MECHANISM_RULE, SLOT_RULE, parse_claims
 from app.models import AIContext, ChatTurn
 from app.postmortem import generator as postmortem
+from app.postmortem.prompt import system_prompt
 from app.reel import generator as reel
 
 FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures"
@@ -104,7 +105,7 @@ def test_each_route_limits_output_and_time(monkeypatch: pytest.MonkeyPatch) -> N
     reel.generate_reel_captions(_context(), [], complete_fn=reel_fn)
 
     got = [(c[0]["max_tokens"], c[0]["timeout"]) for c in (chat_calls, pm_calls, reel_calls)]
-    assert got == [(2000, 60.0), (8000, 60.0), (1500, 60.0)]
+    assert got == [(2000, 60.0), (32000, 150.0), (1500, 60.0)]
 
 
 def test_each_route_sets_thinking(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -120,7 +121,7 @@ def test_each_route_sets_thinking(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert chat_calls[0]["thinking"] == {"type": "disabled"}
     assert reel_calls[0]["thinking"] == {"type": "disabled"}
-    assert pm_calls[0]["reasoning_effort"] == "low"
+    assert pm_calls[0]["reasoning_effort"] == "high"
     assert "thinking" not in pm_calls[0]
 
 
@@ -144,7 +145,7 @@ def test_complete_json_forwards_thinking_and_logs_tokens(
     ("setting", "want_thinking", "want_effort"),
     [
         (llm.THINKING_OFF, {"type": "disabled"}, None),
-        (llm.THINKING_LOW, {"type": "adaptive"}, "low"),
+        ({"reasoning_effort": "high"}, {"type": "adaptive"}, "high"),
     ],
 )
 def test_litellm_sends_thinking_setting_to_anthropic(
@@ -205,10 +206,23 @@ def test_complete_json_blank_content_raises_with_usage(monkeypatch: pytest.Monke
 
 def test_prompts_share_claim_shape() -> None:
     assert CLAIM_SHAPE in chat._SYSTEM_PROMPT
-    assert CLAIM_SHAPE in postmortem._SYSTEM_PROMPT
+    assert CLAIM_SHAPE in system_prompt(_context())
 
 
 def test_every_prompt_explains_fact_slots() -> None:
-    for prompt in (chat._SYSTEM_PROMPT, postmortem._SYSTEM_PROMPT, reel._SYSTEM_PROMPT):
+    for prompt in (chat._SYSTEM_PROMPT, system_prompt(_context()), reel._SYSTEM_PROMPT):
         assert SLOT_RULE in prompt
         assert MECHANISM_RULE in prompt
+
+
+def test_free_text_takes_fact_slots() -> None:
+    prompts = {
+        chat._SYSTEM_PROMPT: ['"reply"'],
+        system_prompt(_context()): ['"summary"', '"insufficient_evidence"'],
+        reel._SYSTEM_PROMPT: ['"throughline"'],
+    }
+    for prompt, keys in prompts.items():
+        assert f"The slot rules apply to {' and '.join(keys)} too." in prompt
+        assert "Fact slots belong only in claim text" not in prompt
+        assert "ever put a slot" not in prompt
+    assert (chat.PROMPT_VERSION, reel.PROMPT_VERSION) == ("chat-v5", "reel-captions-v4")

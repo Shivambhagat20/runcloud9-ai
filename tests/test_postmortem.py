@@ -46,7 +46,7 @@ def test_build_messages_prefers_library_mechanisms() -> None:
     ctx = AIContext.model_validate(raw)
     messages = build_messages(ctx, {"catalogVersion": "2", "rules": []})
     system = messages[0]["content"]
-    assert "Prefer library mechanisms" in system
+    assert "Use a library mechanism" in system
     assert "insufficient_evidence" in system
     assert "cache-aside miss" in system.lower()
     assert "fact:derived:cache.opsPerAppRequest" in system
