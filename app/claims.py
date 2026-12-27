@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from pydantic import ValidationError
 
 from app.models import Claim
 
 logger = logging.getLogger(__name__)
+
+_REF = re.compile(r"\s*\{?(fact:[^{}#]+)")
 
 SLOT_RULE = """Numbers in claim text:
 - Never type a number. Put a fact slot where the number goes. The server fills in the value and its unit.
@@ -47,6 +50,7 @@ Never use a field named claim. Put the sentence in text.
 def parse_claims(raw: object) -> tuple[list[Claim], int]:
     """Validate each claim on its own. Return the valid claims and the count dropped.
 
+    A ref that the model wrote as a slot, {ref#field}, becomes the ref alone.
     A non-list input returns ([], 0) when it is None, else ([], 1).
     """
     if raw is None:
@@ -58,10 +62,32 @@ def parse_claims(raw: object) -> tuple[list[Claim], int]:
     dropped = 0
     for item in raw:
         try:
-            claims.append(Claim.model_validate(item))
+            claims.append(Claim.model_validate(_with_bare_refs(item)))
         except ValidationError:
             dropped += 1
     if dropped:
         # Count only. Claim text can quote session data.
         logger.warning("dropped %d malformed claims", dropped)
     return claims, dropped
+
+
+def _with_bare_refs(item: object) -> object:
+    """Cut the braces and the #field from each fact ref of a claim.
+
+    The field belongs only in the text. Go looks a ref up as it is, so one ref
+    with a field makes it drop the claim. A malformed claim is returned as it
+    came, for the validation to reject.
+    """
+    if not isinstance(item, dict):
+        return item
+    cleaned = dict(item)
+    for key in ("fact_refs", "factRefs"):
+        refs = cleaned.get(key)
+        if isinstance(refs, list) and all(isinstance(ref, str) for ref in refs):
+            cleaned[key] = list(dict.fromkeys(_bare_ref(ref) for ref in refs))
+    return cleaned
+
+
+def _bare_ref(ref: str) -> str:
+    match = _REF.match(ref)
+    return match[1].strip() if match else ref
